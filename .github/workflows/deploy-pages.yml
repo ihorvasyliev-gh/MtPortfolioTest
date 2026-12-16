@@ -1,0 +1,41 @@
+# Deploys the site to Cloudflare Pages (project "mariia-troian").
+# Runs on every push to main, and by hand: Actions → "Deploy to Cloudflare Pages" → Run workflow.
+# A manual run is also how to apply a new ADMIN_PASSWORD after changing it in the Cloudflare dashboard.
+#
+# Needs two repository secrets (Settings → Secrets and variables → Actions):
+#   CLOUDFLARE_API_TOKEN  – API token with "Cloudflare Pages: Edit" permission
+#   CLOUDFLARE_ACCOUNT_ID – Cloudflare account ID
+name: Deploy to Cloudflare Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: pages-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npm test
+
+      - name: Deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: bash scripts/deploy-pages.sh
