@@ -85,17 +85,21 @@
   const enquiryTopic = $('#enquiryTopic');
   const enquiryClear = $('#enquiryClear');
   const contactEmailBtn = $('#contactEmailBtn');
+  const contactMailLink = $('#contactMailLink');
   const setEnquiry = topic => {
     if (!enquiryPill || !contactEmailBtn) return;
     const mail = contactEmailBtn.dataset.baseMail || '';
     if (topic) {
+      const href = `mailto:${mail}?subject=${encodeURIComponent(`Booking — ${topic}`)}`;
       enquiryTopic.textContent = topic;
       enquiryPill.hidden = false;
-      contactEmailBtn.href = `mailto:${mail}?subject=${encodeURIComponent(`Booking enquiry — ${topic}`)}`;
+      contactEmailBtn.href = href;
+      if (contactMailLink) contactMailLink.href = href;
     } else {
       enquiryPill.hidden = true;
       enquiryTopic.textContent = '';
       contactEmailBtn.href = `mailto:${mail}?subject=${encodeURIComponent('Booking enquiry')}`;
+      if (contactMailLink) contactMailLink.href = `mailto:${mail}`;
     }
   };
   $$('[data-service]').forEach(link => {

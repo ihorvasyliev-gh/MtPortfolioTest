@@ -262,7 +262,7 @@ ${
     ${c.services
       .map(
         (s, i) =>
-          `<li class="reveal"><a class="work-link" href="#contact" data-service="${esc(s.title)}"><span class="n">${pad(i)}</span><span class="t">${esc(s.title)}</span><span class="d">${esc(s.text)}</span><span class="work-go" aria-hidden="true"><span>Enquire</span><i></i></span></a></li>`,
+          `<li class="reveal"><a class="work-link" href="#contact" data-service="${esc(s.title)}"><span class="n">${pad(i)}</span><span class="t">${esc(s.title)}</span><span class="d">${esc(s.text)}</span><span class="work-go" aria-hidden="true"><span>Book</span><i></i></span></a></li>`,
       )
       .join('\n    ')}
   </ul>
@@ -335,7 +335,9 @@ ${
     <h2 class="split">${splitWords(c.contact.heading)}</h2>
     <p class="reveal contact-note">${esc(c.contact.note)}</p>
     <div class="enquiry-pill" id="enquiryPill" hidden>
-      <span>Enquiry: <strong id="enquiryTopic"></strong></span>
+      <span class="enquiry-label">Booking</span>
+      <span class="enquiry-sep" aria-hidden="true">·</span>
+      <strong id="enquiryTopic"></strong>
       <button type="button" id="enquiryClear" aria-label="Clear booking topic">×</button>
     </div>
     <a class="mail reveal" id="contactMailLink" href="mailto:${mail}"><span>${mail}</span></a>
