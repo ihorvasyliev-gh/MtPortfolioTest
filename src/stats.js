@@ -103,7 +103,7 @@ export async function summary(env, daysParam, now = Date.now()) {
   const q = (sql, ...args) => env.DB.prepare(sql).bind(since, ...args);
   // A "visitor" is unique per day, so period totals sum the daily uniques.
   const top = col => q(`SELECT ${col} AS k, COUNT(DISTINCT visitor || day) AS n FROM events WHERE day >= ? AND type = 'view' GROUP BY k ORDER BY n DESC LIMIT 10`);
-  const [daily, refs, countries, cities, devices, browsers, photos, actions, recent] = await env.DB.batch([
+  const [daily, refs, countries, cities, devices, browsers, photos, photoTotal, actions, recent] = await env.DB.batch([
     q(`SELECT day, SUM(type = 'view') AS views, COUNT(DISTINCT CASE WHEN type = 'view' THEN visitor END) AS visitors FROM events WHERE day >= ? GROUP BY day ORDER BY day`),
     top('ref'),
     top('country'),
@@ -111,6 +111,7 @@ export async function summary(env, daysParam, now = Date.now()) {
     top('device'),
     top('browser'),
     q(`SELECT item AS k, COUNT(*) AS n FROM events WHERE day >= ? AND type = 'photo' GROUP BY item ORDER BY n DESC LIMIT 12`),
+    q(`SELECT COUNT(*) AS n FROM events WHERE day >= ? AND type = 'photo'`),
     q(`SELECT type, item AS k, COUNT(*) AS n FROM events WHERE day >= ? AND type IN ('compcard', 'contact') GROUP BY type, item`),
     q(`SELECT ts, country, city, ref, device, browser FROM events WHERE day >= ? AND type = 'view' ORDER BY ts DESC LIMIT 25`),
   ]);
@@ -127,6 +128,7 @@ export async function summary(env, daysParam, now = Date.now()) {
     devices: rows(devices),
     browsers: rows(browsers),
     photos: rows(photos),
+    photoViews: Number(rows(photoTotal)[0]?.n || 0),
     actions: rows(actions),
     recent: rows(recent),
   };

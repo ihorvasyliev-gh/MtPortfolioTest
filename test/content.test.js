@@ -105,3 +105,14 @@ test('404 page and sitemap escape their input', () => {
   assert.ok(nf.includes('noindex'));
   assert.ok(renderSitemap('https://a.b/?x=<y>').includes('https://a.b/?x=&lt;y&gt;/'));
 });
+
+test('render includes hero specs, interactive service booking links, group counts and lightbox filmstrip without intro splash', () => {
+  const d = defaults();
+  const html = renderPage(sanitize(d), { origin: 'https://example.com' });
+  assert.ok(!html.includes('id="intro"'), 'blocking intro preloader removed');
+  assert.ok(html.includes('class="hero-specs"'), 'hero quick measurements strip present');
+  assert.ok(html.includes('data-service="Commercial"'), 'interactive service link present');
+  assert.ok(html.includes('<p class="g-divider"><span>Portfolio shoot</span><small>06</small></p>'), 'group frame counter present');
+  assert.ok(html.includes('id="lbThumbs"') && html.includes('id="lbDesc"'), 'lightbox description and thumbnail strip present');
+});
+

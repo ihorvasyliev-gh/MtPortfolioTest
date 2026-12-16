@@ -8,8 +8,7 @@
   const $$ = (s, c = d) => [...c.querySelectorAll(s)];
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches;
-  const IO_EASE = 'cubic-bezier(.77,0,.18,1)';
-  const OUT_EASE = 'cubic-bezier(.16,1,.3,1)';
+  const OUT_EASE = 'cubic-bezier(.19,1,.22,1)';
   const raf = requestAnimationFrame;
   let lbOpen = false;
   if (reduce) root.classList.add('no-anim');
@@ -34,62 +33,27 @@
   let seenTimer = 0;
   const seen = tile => {
     clearTimeout(seenTimer);
-    if (tile) seenTimer = setTimeout(() => track('photo', tile.dataset.id), 800);
+    if (tile) seenTimer = setTimeout(() => track('photo', tile.dataset.id), 700);
   };
 
   // ---------- smooth scroll ----------
-  const lenis = !reduce && window.Lenis ? new window.Lenis({ autoRaf: true, anchors: true, lerp: 0.09 }) : null;
+  const lenis = !reduce && window.Lenis ? new window.Lenis({ autoRaf: true, anchors: true, lerp: 0.12 }) : null;
   const lock = on => {
     if (lenis) on ? lenis.stop() : lenis.start();
     d.body.style.overflow = on ? 'hidden' : '';
   };
 
-  // ---------- intro → hero ----------
-  const intro = $('#intro');
-  const ready = () => root.classList.add('is-ready');
-  if (!intro || reduce || getComputedStyle(intro).display === 'none') {
-    intro?.remove();
-    raf(() => raf(ready));
-  } else {
-    lock(true);
-    const bar = $('#introBar'), count = $('#introCount');
-    const heroImg = $('.hero-img img');
-    const t0 = performance.now();
-    const MIN = 1400, MAX = 3500;
-    let loaded = false, shown = 0;
-    Promise.all([
-      heroImg && !heroImg.complete ? new Promise(r => { heroImg.onload = heroImg.onerror = r; }) : 0,
-      d.fonts?.ready,
-    ]).then(() => { loaded = true; });
-    const step = now => {
-      const t = now - t0;
-      const target = loaded ? Math.min(1, t / MIN) : Math.min(0.9, t / (MIN * 1.6));
-      shown += (target - shown) * 0.12;
-      if (target === 1 && shown > 0.995) shown = 1;
-      bar.style.transform = `scaleX(${shown})`;
-      count.textContent = String(Math.round(shown * 100)).padStart(3, '0');
-      if ((shown === 1 && loaded) || t > MAX) {
-        count.textContent = '100';
-        bar.style.transform = 'scaleX(1)';
-        setTimeout(() => {
-          root.classList.add('intro-done');
-          try { sessionStorage.setItem('mt-intro', '1'); } catch {}
-          setTimeout(() => { ready(); lock(false); }, 550);
-          setTimeout(() => intro.remove(), 1500);
-        }, 220);
-      } else raf(step);
-    };
-    raf(step);
-  }
+  // ---------- instant hero reveal (no blocking splash) ----------
+  raf(() => root.classList.add('is-ready'));
 
   // ---------- nav: solid / hide on scroll down / progress / active section ----------
   const nav = $('#nav'), progress = $('#progress'), burger = $('#burger'), menu = $('#menu');
   let menuOpen = false, lastY = scrollY;
   const updateNav = y => {
-    nav.classList.toggle('scrolled', y > 40);
+    nav.classList.toggle('scrolled', y > 36);
     if (!menuOpen && !lbOpen) {
-      if (y > lastY + 4 && y > 320) nav.classList.add('hide');
-      else if (y < lastY - 4 || y < 320) nav.classList.remove('hide');
+      if (y > lastY + 5 && y > 300) nav.classList.add('hide');
+      else if (y < lastY - 5 || y < 300) nav.classList.remove('hide');
     }
     lastY = y;
     const max = root.scrollHeight - innerHeight;
@@ -108,15 +72,38 @@
   burger.addEventListener('click', () => setMenu(!menuOpen));
   $$('a', menu).forEach(a => a.addEventListener('click', () => menuOpen && setMenu(false)));
   addEventListener('keydown', e => { if (e.key === 'Escape' && menuOpen) { setMenu(false); burger.focus(); } });
-  matchMedia('(min-width: 821px)').addEventListener('change', e => e.matches && menuOpen && setMenu(false));
+  matchMedia('(min-width: 900px)').addEventListener('change', e => e.matches && menuOpen && setMenu(false));
 
   const navLinks = $$('[data-nav]');
   const sectionIO = new IntersectionObserver(entries => {
     for (const e of entries) if (e.isIntersecting) navLinks.forEach(a => a.classList.toggle('active', a.dataset.nav === e.target.id));
-  }, { rootMargin: '-45% 0px -50% 0px' });
+  }, { rootMargin: '-42% 0px -52% 0px' });
   $$('main > section').forEach(s => sectionIO.observe(s));
 
-  // ---------- scroll-linked: parallax + image drift ----------
+  // ---------- interactive service booking topic ----------
+  const enquiryPill = $('#enquiryPill');
+  const enquiryTopic = $('#enquiryTopic');
+  const enquiryClear = $('#enquiryClear');
+  const contactEmailBtn = $('#contactEmailBtn');
+  const setEnquiry = topic => {
+    if (!enquiryPill || !contactEmailBtn) return;
+    const mail = contactEmailBtn.dataset.baseMail || '';
+    if (topic) {
+      enquiryTopic.textContent = topic;
+      enquiryPill.hidden = false;
+      contactEmailBtn.href = `mailto:${mail}?subject=${encodeURIComponent(`Booking enquiry — ${topic}`)}`;
+    } else {
+      enquiryPill.hidden = true;
+      enquiryTopic.textContent = '';
+      contactEmailBtn.href = `mailto:${mail}?subject=${encodeURIComponent('Booking enquiry')}`;
+    }
+  };
+  $$('[data-service]').forEach(link => {
+    link.addEventListener('click', () => setEnquiry(link.dataset.service || ''));
+  });
+  enquiryClear?.addEventListener('click', () => setEnquiry(''));
+
+  // ---------- scroll-linked: subtle parallax + image drift ----------
   const speeds = $$('[data-speed]').map(el => ({ el, k: +el.dataset.speed, top: 0, h: 0, cur: 0 }));
   const drifts = $$('[data-pz]').map(el => ({ el, box: el.parentElement, top: 0, h: 0 }));
   let vh = innerHeight;
@@ -128,7 +115,7 @@
   };
   const parallax = y => {
     if (reduce) return;
-    const k = innerWidth < 821 ? 0.5 : 1;
+    const k = innerWidth < 900 ? 0.45 : 1;
     for (const p of speeds) {
       if (p.top + p.h < y - 200 || p.top > y + vh + 200) continue;
       p.cur = (y + vh / 2 - (p.top + p.h / 2)) * p.k * k;
@@ -137,7 +124,7 @@
     for (const p of drifts) {
       const t = (y + vh - p.top) / (vh + p.h);
       if (t < 0 || t > 1) continue;
-      p.el.style.transform = `translate3d(0,${((0.5 - t) * 0.16 * p.h).toFixed(1)}px,0)`;
+      p.el.style.transform = `translate3d(0,${((0.5 - t) * 0.14 * p.h).toFixed(1)}px,0)`;
     }
   };
 
@@ -160,9 +147,9 @@
     const parts = final.split(/(\d+(?:\.\d+)?)/);
     if (parts.length < 2) return;
     b.setAttribute('aria-label', final);
-    const t0 = performance.now(), dur = 1800;
+    const t0 = performance.now(), dur = 1050;
     const step = now => {
-      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 4);
+      const t = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - t, 3);
       b.textContent = parts.map((p, i) => (i % 2 ? (parseFloat(p) * e).toFixed((p.split('.')[1] || '').length) : p)).join('');
       if (t < 1) raf(step);
       else b.textContent = final;
@@ -178,18 +165,18 @@
       .forEach(e => {
         revealIO.unobserve(e.target);
         const el = proxied.get(e.target) || e.target;
-        el.style.setProperty('--d', Math.min(k++, 6) * 0.09 + 's');
+        el.style.setProperty('--d', Math.min(k++, 5) * 0.055 + 's');
         el.classList.add('in');
-        if (el.classList.contains('stat')) setTimeout(() => countUp(el), 150);
-        setTimeout(() => el.style.removeProperty('--d'), 2600);
+        if (el.classList.contains('stat')) setTimeout(() => countUp(el), 80);
+        setTimeout(() => el.style.removeProperty('--d'), 1400);
       });
-  }, { threshold: 0.12, rootMargin: '0px 0px -6% 0px' });
-  // A clipped-away element never "intersects", so masks are watched through their parent.
+  }, { threshold: 0.1, rootMargin: '0px 0px -4% 0px' });
+  // A clipped-away element may not intersect cleanly, so masks are watched through their parent.
   const proxied = new Map();
   $$('.mask').forEach(el => proxied.set(el.parentElement, el));
   $$('.reveal, .split, .footer-name').concat([...proxied.keys()]).forEach(el => revealIO.observe(el));
 
-  // ---------- gallery: masonry in reading order + animated filtering ----------
+  // ---------- gallery: adaptive 3-col editorial masonry + smooth filtering ----------
   const gallery = $('#gallery');
   const tiles = gallery ? $$('.tile', gallery) : [];
   if (gallery) {
@@ -197,41 +184,71 @@
     const chips = $$('.chip');
     let filter = 'all';
 
+    // Pick balanced column count per group so editorial sets never leave awkward trailing gaps.
+    const colsFor = (count, W) => {
+      if (count <= 1) return 1;
+      if (W < 640) return 2;
+      if (W < 900) return count === 2 || count === 4 ? 2 : 3;
+      if (count === 2 || count === 4) return 2;
+      if (count % 3 === 0) return 3;
+      if (count >= 8 && count % 4 === 0) return 4;
+      return 3;
+    };
+
     const layout = () => {
       const W = gallery.clientWidth;
       if (!W) return;
       gallery.classList.add('masonry');
-      const cols = W >= 1000 ? 4 : W >= 640 ? 3 : 2;
-      const gap = parseFloat(getComputedStyle(gallery).columnGap) || 12;
-      const colW = (W - gap * (cols - 1)) / cols;
-      const heights = Array(cols).fill(0);
+      const gap = parseFloat(getComputedStyle(gallery).columnGap) || 16;
+
+      // Split visible items into runs delimited by visible dividers.
+      const runs = [];
+      let curRun = { divider: null, tiles: [] };
       for (const el of items) {
         if (el.classList.contains('hide')) continue;
         if (el.classList.contains('g-divider')) {
-          const top = Math.max(...heights);
-          const mt = heights.some(Boolean) ? parseFloat(getComputedStyle(el).marginTop) || 0 : 0;
-          el.style.cssText = `--x:0px;--y:${top + mt}px;width:${W}px;margin:0`;
-          heights.fill(top + mt + el.offsetHeight + gap);
-          continue;
+          if (curRun.divider || curRun.tiles.length) runs.push(curRun);
+          curRun = { divider: el, tiles: [] };
+        } else {
+          curRun.tiles.push(el);
         }
-        const img = $('img', el);
-        const ar = Math.min(2, Math.max(0.5, img.getAttribute('width') / img.getAttribute('height') || 0.667));
-        const c = heights.indexOf(Math.min(...heights));
-        const h = colW / ar;
-        el.style.setProperty('--x', c * (colW + gap) + 'px');
-        el.style.setProperty('--y', heights[c] + 'px');
-        el.style.width = colW + 'px';
-        el.style.height = h + 'px';
-        if (!el.classList.contains('in')) el.style.setProperty('--d', c * 0.08 + 's');
-        heights[c] += h + gap;
       }
-      gallery.style.height = Math.max(0, Math.max(...heights) - gap) + 'px';
+      if (curRun.divider || curRun.tiles.length) runs.push(curRun);
+
+      let yOffset = 0;
+      runs.forEach((run, runIdx) => {
+        if (run.divider) {
+          const mt = runIdx > 0 ? Math.round(Math.min(58, Math.max(32, W * 0.045))) : 0;
+          yOffset += mt;
+          run.divider.style.cssText = `--x:0px;--y:${yOffset}px;width:${W}px;margin:0`;
+          yOffset += run.divider.offsetHeight + Math.round(gap * 1.15);
+        }
+        if (!run.tiles.length) return;
+        const cols = colsFor(run.tiles.length, W);
+        const colW = cols === 1 ? Math.min(W, 480) : (W - gap * (cols - 1)) / cols;
+        const startX = cols === 1 ? (W - colW) / 2 : 0;
+        const heights = Array(cols).fill(yOffset);
+        for (const el of run.tiles) {
+          const img = $('img', el);
+          const ar = Math.min(2, Math.max(0.5, img.getAttribute('width') / img.getAttribute('height') || 0.667));
+          const c = heights.indexOf(Math.min(...heights));
+          const h = colW / ar;
+          el.style.setProperty('--x', startX + c * (colW + gap) + 'px');
+          el.style.setProperty('--y', heights[c] + 'px');
+          el.style.width = colW + 'px';
+          el.style.height = h + 'px';
+          if (!el.classList.contains('in')) el.style.setProperty('--d', c * 0.055 + 's');
+          heights[c] += h + gap;
+        }
+        yOffset = Math.max(...heights);
+      });
+      gallery.style.height = Math.max(0, yOffset - gap) + 'px';
     };
 
     const still = fn => {
       gallery.classList.add('still');
       fn();
-      gallery.offsetHeight; // commit positions before transitions come back
+      gallery.offsetHeight; // commit positions before transitions resume
       raf(() => gallery.classList.remove('still'));
     };
 
@@ -252,11 +269,11 @@
         entering.forEach(el => { el.classList.remove('hide'); el.classList.add('out', 'in'); el.style.transition = 'none'; });
         layout();
         gallery.offsetHeight;
-        entering.forEach((el, k) => { el.style.transition = ''; el.style.transitionDelay = Math.min(k, 10) * 0.05 + 's'; });
+        entering.forEach((el, k) => { el.style.transition = ''; el.style.transitionDelay = Math.min(k, 8) * 0.03 + 's'; });
         raf(() => entering.forEach(el => el.classList.remove('out')));
         leaving.forEach(el => el.classList.remove('out'));
-        setTimeout(() => { entering.forEach(el => (el.style.transitionDelay = '')); measure(); }, 1400);
-      }, reduce || !leaving.length ? 0 : 420);
+        setTimeout(() => { entering.forEach(el => (el.style.transitionDelay = '')); measure(); }, 800);
+      }, reduce || !leaving.length ? 0 : 220);
     };
     chips.forEach(c => c.addEventListener('click', () => applyFilter(c.dataset.filter)));
 
@@ -271,20 +288,24 @@
 
     const tileIO = new IntersectionObserver(entries => {
       for (const e of entries) if (e.isIntersecting) { e.target.classList.add('in'); tileIO.unobserve(e.target); }
-    }, { threshold: 0.08, rootMargin: '0px 0px -4% 0px' });
+    }, { threshold: 0.01, rootMargin: '140px 0px' });
     tiles.forEach(t => tileIO.observe(t));
   }
 
-  // ---------- lightbox: the photo flies out of its tile ----------
+  // ---------- lightbox: fast zoom-out + description + thumbnail strip ----------
   const lb = $('#lightbox'), lbImg = $('#lbImg'), lbBg = $('.lb-bg', lb);
   const lbIdx = $('#lbIdx'), lbTotal = $('#lbTotal'), lbCap = $('#lbCap');
-  let list = [], cur = 0, rect = null, lastFocus = null;
+  const lbDesc = $('#lbDesc'), lbThumbs = $('#lbThumbs');
+  let list = [], cur = 0, rect = null, lastFocus = null, thumbBtns = [];
 
   const arOf = tile => { const i = $('img', tile); return i.getAttribute('width') / i.getAttribute('height') || 0.667; };
   const fit = ar => {
-    const vw = innerWidth, vhh = innerHeight, small = vw < 821;
-    const top = small ? 74 : 92, bottom = small ? 96 : 56, side = small ? 12 : Math.max(110, vw * 0.09);
-    const mw = vw - side * 2, mh = vhh - top - bottom;
+    const vw = innerWidth, vhh = innerHeight, small = vw < 900;
+    const top = small ? 68 : 78;
+    const bottom = small ? 104 : 118;
+    const side = small ? 14 : Math.max(100, vw * 0.085);
+    const mw = Math.max(120, vw - side * 2);
+    const mh = Math.max(120, vhh - top - bottom);
     let w = mw, h = w / ar;
     if (h > mh) { h = mh; w = h * ar; }
     return { x: (vw - w) / 2, y: top + (mh - h) / 2, w, h };
@@ -307,12 +328,40 @@
     decoded(tile.dataset.full).then(() => { if (lbOpen && list[cur] === tile) lbImg.src = tile.dataset.full; });
     [1, -1].forEach(k => { const n = list[(cur + k + list.length) % list.length]; if (n) new Image().src = n.dataset.full; });
   };
+
+  const buildThumbs = () => {
+    if (!lbThumbs) return;
+    lbThumbs.replaceChildren();
+    thumbBtns = list.map((tile, idx) => {
+      const btn = d.createElement('button');
+      btn.type = 'button';
+      btn.className = 'lb-thumb';
+      btn.setAttribute('role', 'tab');
+      btn.setAttribute('aria-label', `Photo ${idx + 1} of ${list.length}`);
+      const img = d.createElement('img');
+      img.src = tile.dataset.thumb || $('img', tile).src;
+      img.alt = '';
+      img.loading = 'lazy';
+      btn.append(img);
+      btn.addEventListener('click', () => jumpTo(idx));
+      lbThumbs.append(btn);
+      return btn;
+    });
+  };
+
   const updateUI = () => {
     const t = list[cur];
     lbIdx.textContent = String(cur + 1).padStart(2, '0');
     lbTotal.textContent = String(list.length).padStart(2, '0');
     lbCap.textContent = t.dataset.label || '';
     lbImg.alt = t.dataset.alt || '';
+    if (lbDesc) lbDesc.textContent = t.dataset.alt || '';
+    thumbBtns.forEach((btn, idx) => {
+      const on = idx === cur;
+      btn.classList.toggle('is-current', on);
+      btn.setAttribute('aria-selected', String(on));
+      if (on) btn.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', inline: 'center', block: 'nearest' });
+    });
   };
 
   const openLb = tile => {
@@ -323,12 +372,13 @@
     lbOpen = true;
     lb.hidden = false;
     lock(true);
+    buildThumbs();
     const thumb = $('img', tile);
     lbImg.src = thumb.currentSrc || thumb.src;
     place(fit(arOf(tile)));
     updateUI();
     lift(tile);
-    if (!reduce) lbImg.animate([{ transform: fromTile(tile, rect) }, { transform: T(rect) }], { duration: 950, easing: IO_EASE });
+    if (!reduce) lbImg.animate([{ transform: fromTile(tile, rect) }, { transform: T(rect) }], { duration: 380, easing: OUT_EASE });
     raf(() => lb.classList.add('open'));
     loadFull(tile);
     seen(tile);
@@ -348,8 +398,8 @@
     const anim = reduce
       ? null
       : onScreen
-        ? lbImg.animate([{ transform: lbImg.style.transform }, { transform: fromTile(tile, rect) }], { duration: 850, easing: IO_EASE, fill: 'forwards' })
-        : lbImg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 400, fill: 'forwards' });
+        ? lbImg.animate([{ transform: lbImg.style.transform }, { transform: fromTile(tile, rect) }], { duration: 300, easing: OUT_EASE, fill: 'forwards' })
+        : lbImg.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, fill: 'forwards' });
     const done = () => {
       lb.hidden = true;
       anim?.cancel();
@@ -361,13 +411,11 @@
     lastFocus?.focus({ preventScroll: true });
   };
 
-  // Never blocks: the counter moves at once and a newer click cancels the previous slide-in,
-  // so several fast clicks flip several photos.
   let navId = 0, slide = null;
-  const go = dir => {
+  const switchTo = (nextIdx, dir) => {
     if (!lbOpen || list.length < 2) return;
     const id = ++navId;
-    cur = (cur + dir + list.length) % list.length;
+    cur = (nextIdx + list.length) % list.length;
     const tile = list[cur];
     const thumb = $('img', tile);
     const src = thumb.currentSrc || thumb.src;
@@ -381,11 +429,13 @@
       place(fit(arOf(tile)));
       loadFull(tile);
       slide = reduce ? null : lbImg.animate(
-        [{ transform: T(rect, dir * 60, 0, 0.97), opacity: 0 }, { transform: T(rect), opacity: 1 }],
-        { duration: 420, easing: OUT_EASE },
+        [{ transform: T(rect, dir * 36, 0, 0.985), opacity: 0 }, { transform: T(rect), opacity: 1 }],
+        { duration: 240, easing: OUT_EASE },
       );
     });
   };
+  const go = dir => switchTo(cur + dir, dir);
+  const jumpTo = idx => { if (idx !== cur) switchTo(idx, idx > cur ? 1 : -1); };
 
   if (lb) {
     tiles.forEach(t => t.addEventListener('click', () => openLb(t)));
@@ -399,7 +449,7 @@
       else if (e.key === 'ArrowLeft') go(-1);
       else if (e.key === 'ArrowRight') go(1);
       else if (e.key === 'Tab') {
-        const f = $$('button', lb);
+        const f = $$('button:not([hidden])', lb);
         const i = f.indexOf(d.activeElement);
         if (i < 0) { e.preventDefault(); f[e.shiftKey ? f.length - 1 : 0].focus(); return; }
         if (e.shiftKey && i <= 0) { e.preventDefault(); f[f.length - 1].focus(); }
@@ -425,8 +475,8 @@
       if (drag.axis === 'x') lbImg.style.transform = T(rect, drag.dx);
       if (drag.axis === 'y') {
         const dy = Math.max(0, drag.dy);
-        lbImg.style.transform = T(rect, 0, dy, 1 - Math.min(dy / innerHeight, 0.25));
-        lbBg.style.opacity = String(1 - Math.min(dy / 500, 0.7));
+        lbImg.style.transform = T(rect, 0, dy, 1 - Math.min(dy / innerHeight, 0.22));
+        lbBg.style.opacity = String(1 - Math.min(dy / 460, 0.7));
       }
     });
     const endDrag = () => {
@@ -434,30 +484,30 @@
       const { dx, dy, axis } = drag;
       drag = null;
       lbImg.classList.remove('dragging');
-      if (axis === 'x' && Math.abs(dx) > 70) return go(dx < 0 ? 1 : -1);
-      if (axis === 'y' && dy > 110) return closeLb();
+      if (axis === 'x' && Math.abs(dx) > 60) return go(dx < 0 ? 1 : -1);
+      if (axis === 'y' && dy > 100) return closeLb();
       if (axis) {
         lbBg.style.opacity = '';
         const from = lbImg.style.transform;
         lbImg.style.transform = T(rect);
-        if (!reduce) lbImg.animate([{ transform: from }, { transform: T(rect) }], { duration: 500, easing: OUT_EASE });
+        if (!reduce) lbImg.animate([{ transform: from }, { transform: T(rect) }], { duration: 320, easing: OUT_EASE });
       }
     };
     lbImg.addEventListener('pointerup', endDrag);
     lbImg.addEventListener('pointercancel', endDrag);
   }
 
-  // ---------- magnetic buttons, hover light (mouse only) ----------
+  // ---------- magnetic buttons, subtle hover light (mouse only) ----------
   if (fine && !reduce) {
     $$('[data-magnetic]').forEach(el => {
-      const k = el.classList.contains('logo') ? 0.35 : 0.22;
+      const k = el.classList.contains('logo') ? 0.3 : 0.18;
       el.addEventListener('pointermove', e => {
         const r = el.getBoundingClientRect();
-        el.style.transition = 'transform .35s cubic-bezier(.16,1,.3,1)';
+        el.style.transition = 'transform .28s cubic-bezier(.19,1,.22,1)';
         el.style.transform = `translate(${(e.clientX - r.left - r.width / 2) * k}px,${(e.clientY - r.top - r.height / 2) * k}px)`;
       });
       el.addEventListener('pointerleave', () => {
-        el.style.transition = 'transform .9s cubic-bezier(.16,1,.3,1)';
+        el.style.transition = 'transform .6s cubic-bezier(.19,1,.22,1)';
         el.style.transform = '';
       });
     });
@@ -466,8 +516,8 @@
     if (hero) {
       let tx = 0, ty = 0, cx = 0, cy = 0, run = false;
       const tilt = () => {
-        cx += (tx - cx) * 0.06;
-        cy += (ty - cy) * 0.06;
+        cx += (tx - cx) * 0.08;
+        cy += (ty - cy) * 0.08;
         hero.style.setProperty('--mx', cx.toFixed(4));
         hero.style.setProperty('--my', cy.toFixed(4));
         run = Math.abs(tx - cx) + Math.abs(ty - cy) > 0.001;
@@ -509,17 +559,17 @@
         if (btn.getAttribute('aria-busy') === 'true') return;
         const small = $('small', btn);
         btn.setAttribute('aria-busy', 'true');
-        small.textContent = '…';
+        if (small) small.textContent = '…';
         track('compcard');
         try {
           const data = JSON.parse(ccData.textContent);
           const { buildCompCard, saveBlob } = await import('/compcard.js');
           pdf ||= await buildCompCard(data);
           saveBlob(pdf, `${data.name.replace(/[^\w]+/g, '-')}-comp-card.pdf`);
-          small.textContent = 'PDF';
+          if (small) small.textContent = 'PDF';
         } catch (err) {
           console.error(err);
-          small.textContent = 'Error, retry';
+          if (small) small.textContent = 'Retry';
         } finally {
           btn.removeAttribute('aria-busy');
         }

@@ -1,13 +1,22 @@
-// Comp card PDF, drawn right in the browser: two A5 pages — a cover photo with the name, and a back
-// with four photos, measurements and contacts. No libraries: each page is painted on a canvas,
-// saved as JPEG and wrapped in a minimal PDF (with clickable email / Instagram / website links).
+// Comp card PDF, drawn right in the browser: two A5 pages — a full-bleed framed cover photo with
+// the name, and an archival back sheet with four photos, measurements and clickable contacts.
+// Zero libraries: each page is painted on a canvas, saved as JPEG and wrapped in a minimal PDF.
 // Used by the public site ("Download comp card") and by the admin preview.
 
 const W = 1240, H = 1759; // canvas px, A5 at ~213 dpi
 const PT_W = 419.53, PT_H = 595.28; // A5 in PDF points
-const M = 64; // page margin, px
+const M = 68; // outer page margin, px
 
-const C = { dark: '#0a0a0b', cream: '#f1ece4', gold: '#c9a97a', paper: '#f4efe7', ink: '#161514', muted: '#857e73', goldInk: '#9c7a48' };
+const C = {
+  dark: '#08080a',
+  cream: '#f3eee6',
+  gold: '#c9a875',
+  paper: '#f5f1ea',
+  ink: '#151412',
+  muted: '#7c756a',
+  goldInk: '#937345',
+  rule: 'rgba(21,20,18,.15)',
+};
 const SERIF = '"Cormorant Garamond", Georgia, serif';
 const SANS = '"Jost", "Helvetica Neue", Arial, sans-serif';
 
@@ -21,7 +30,7 @@ const loadImage = src =>
   });
 
 /** Fill the box with the image (like object-fit: cover). fy: where to crop vertically, 0 = keep the top. */
-function cover(ctx, img, x, y, w, h, fy = 0.2) {
+function cover(ctx, img, x, y, w, h, fy = 0.16) {
   const s = Math.max(w / img.naturalWidth, h / img.naturalHeight);
   const sw = w / s, sh = h / s;
   ctx.drawImage(img, (img.naturalWidth - sw) / 2, (img.naturalHeight - sh) * fy, sw, sh, x, y, w, h);
@@ -40,10 +49,10 @@ function text(ctx, s, x, y, { size, family = SANS, weight = 400, style = 'normal
   const x0 = align === 'right' ? x - w : align === 'center' ? x - w / 2 : x;
   if (!gap) ctx.fillText(s, x0, y);
   else chars.reduce((cx, c, i) => (ctx.fillText(c, cx, y), cx + widths[i] + gap), x0);
-  return { x: x0, y: y - size, w, h: size * 1.3 };
+  return { x: x0, y: y - size, w, h: size * 1.35 };
 }
 
-/** Largest size ≤ max at which `s` fits into maxW. */
+/** Largest size <= max at which `s` fits into maxW. */
 function fitSize(ctx, s, maxW, max, opts) {
   let size = max;
   while (size > 10) {
@@ -66,42 +75,66 @@ function drawFront(d, img) {
   const cv = canvas(), ctx = cv.getContext('2d');
   ctx.fillStyle = C.dark;
   ctx.fillRect(0, 0, W, H);
-  if (img) cover(ctx, img, 0, 0, W, H, 0.15);
+  if (img) cover(ctx, img, 0, 0, W, H, 0.14);
 
-  let g = ctx.createLinearGradient(0, H * 0.42, 0, H);
-  g.addColorStop(0, 'rgba(10,10,11,0)');
-  g.addColorStop(1, 'rgba(10,10,11,.88)');
+  // Tonal editorial vignettes for effortless contrast without muting skin tones.
+  let g = ctx.createLinearGradient(0, H * 0.44, 0, H);
+  g.addColorStop(0, 'rgba(8,8,10,0)');
+  g.addColorStop(0.65, 'rgba(8,8,10,.56)');
+  g.addColorStop(1, 'rgba(8,8,10,.92)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, W, H);
-  g = ctx.createLinearGradient(0, 0, 0, 260);
-  g.addColorStop(0, 'rgba(10,10,11,.5)');
-  g.addColorStop(1, 'rgba(10,10,11,0)');
+
+  g = ctx.createLinearGradient(0, 0, 0, 270);
+  g.addColorStop(0, 'rgba(8,8,10,.58)');
+  g.addColorStop(1, 'rgba(8,8,10,0)');
   ctx.fillStyle = g;
-  ctx.fillRect(0, 0, W, 260);
+  ctx.fillRect(0, 0, W, 270);
+
+  // Subtle architectural print frame
+  const inset = 36;
+  ctx.strokeStyle = 'rgba(243,238,230,.22)';
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(inset, inset, W - inset * 2, H - inset * 2);
 
   const [first, ...rest] = d.name.split(' ');
   const last = rest.join(' ');
   const initials = [first[0] || '', (rest[rest.length - 1] || first)[0] || ''];
-  const a = text(ctx, initials[0], M, 118, { size: 54, family: SERIF, weight: 300, color: C.cream });
-  const b = text(ctx, '.', a.x + a.w + 2, 118, { size: 54, family: SERIF, weight: 300, color: C.gold });
-  text(ctx, initials[1], b.x + b.w + 2, 118, { size: 54, family: SERIF, weight: 300, color: C.cream });
-  text(ctx, 'COMP CARD', W - M, 104, { size: 19, track: 0.34, color: C.cream, align: 'right' });
+  const a = text(ctx, initials[0], M, 118, { size: 52, family: SERIF, weight: 300, color: C.cream });
+  const b = text(ctx, '.', a.x + a.w + 2, 118, { size: 52, family: SERIF, weight: 300, color: C.gold });
+  text(ctx, initials[1], b.x + b.w + 2, 118, { size: 52, family: SERIF, weight: 300, color: C.cream });
 
-  const indent = last ? 0.42 : 0;
+  const year = new Date().getFullYear();
+  text(ctx, `COMP CARD  ·  ${year}`, W - M, 104, { size: 17, track: 0.32, color: C.cream, align: 'right' });
+
+  const indent = last ? 0.36 : 0;
   const size = Math.min(
-    fitSize(ctx, first, W - 2 * M, 200, { family: SERIF, weight: 300 }),
-    last ? fitSize(ctx, last, W - 2 * M - 200 * indent, 200, { family: SERIF, weight: 300, style: 'italic' }) : 200,
+    fitSize(ctx, first, W - 2 * M, 196, { family: SERIF, weight: 300 }),
+    last ? fitSize(ctx, last, W - 2 * M - 196 * indent, 196, { family: SERIF, weight: 300, style: 'italic' }) : 196,
   );
-  const base = H - 210;
+  const base = H - 208;
   if (last) {
-    text(ctx, first, M - 4, base - size * 0.88, { size, family: SERIF, weight: 300, color: C.cream });
+    text(ctx, first, M - 4, base - size * 0.86, { size, family: SERIF, weight: 300, color: C.cream });
     text(ctx, last, M + size * indent, base, { size, family: SERIF, weight: 300, style: 'italic', color: C.gold });
-  } else text(ctx, first, M - 4, base, { size, family: SERIF, weight: 300, color: C.cream });
+  } else {
+    text(ctx, first, M - 4, base, { size, family: SERIF, weight: 300, color: C.cream });
+  }
 
-  const line = [d.role, d.location].filter(Boolean).join('  ·  ').toUpperCase();
+  // Bottom hairline & agency metadata strip
+  const footY = H - 110;
+  ctx.fillStyle = 'rgba(243,238,230,.24)';
+  ctx.fillRect(M, footY - 40, W - 2 * M, 1.5);
   ctx.fillStyle = C.gold;
-  ctx.fillRect(M, H - 118, 56, 2);
-  text(ctx, line, M + 84, H - 110, { size: fitSize(ctx, line, W - 2 * M - 84, 21, { track: 0.3 }), track: 0.3, color: C.cream });
+  ctx.fillRect(M, footY - 40, 64, 2);
+
+  const stat0 = d.stats?.[0];
+  const rightMeta = stat0 ? [stat0.value, stat0.unit].filter(Boolean).join(' ').toUpperCase() : '';
+  const rightW = rightMeta ? 200 : 0;
+  const line = [d.role, d.location].filter(Boolean).join('  ·  ').toUpperCase();
+  text(ctx, line, M, footY, { size: fitSize(ctx, line, W - 2 * M - rightW - 20, 19, { track: 0.28 }), track: 0.28, color: C.cream });
+  if (rightMeta) {
+    text(ctx, rightMeta, W - M, footY, { size: 19, track: 0.24, color: C.gold, align: 'right' });
+  }
   return { canvas: cv, links: [] };
 }
 
@@ -111,15 +144,17 @@ function drawBack(d, imgs) {
   ctx.fillRect(0, 0, W, H);
 
   const items = [
-    ...d.stats.map(s => ({ label: s.label, value: [s.value, s.unit].filter(Boolean).join(' ') })),
-    ...d.traits.map(t => ({ label: t.label, value: t.value })),
+    ...(d.stats || []).map(s => ({ label: s.label, value: [s.value, s.unit].filter(Boolean).join(' ') })),
+    ...(d.traits || []).map(t => ({ label: t.label, value: t.value })),
   ].slice(0, 12);
-  const perRow = 4, rows = Math.ceil(items.length / perRow);
-  const stripH = 118 + rows * 92 + 74;
+  const perRow = items.length <= 6 ? 3 : 4;
+  const rows = Math.max(1, Math.ceil(items.length / perRow));
+  const rowH = 92;
+  const stripH = 128 + rows * rowH + 86;
   const gridH = H - 2 * M - stripH;
-  const G = 14, gw = W - 2 * M;
+  const G = 16, gw = W - 2 * M;
 
-  // photo grid: 1 → full, 2 → side by side, 3 → one tall + two stacked, 4 → 2×2
+  // Photo grid: 1 -> full, 2 -> side by side, 3 -> one tall + two stacked, 4 -> 2x2
   const cells = [];
   const half = (gw - G) / 2, halfH = (gridH - G) / 2;
   if (imgs.length === 1) cells.push([M, M, gw, gridH]);
@@ -127,48 +162,66 @@ function drawBack(d, imgs) {
   else if (imgs.length === 3) cells.push([M, M, half, gridH], [M + half + G, M, half, halfH], [M + half + G, M + halfH + G, half, halfH]);
   else if (imgs.length >= 4)
     for (let i = 0; i < 4; i++) cells.push([M + (i % 2) * (half + G), M + Math.floor(i / 2) * (halfH + G), half, halfH]);
-  cells.forEach(([x, y, w, h], i) => cover(ctx, imgs[i], x, y, w, h, 0.18));
 
-  // name + role
-  let y = M + gridH + 92;
-  const [first, ...rest] = d.name.split(' ');
-  const nameSize = 66;
-  const f = text(ctx, first + ' ', M - 2, y, { size: nameSize, family: SERIF, weight: 300, color: C.ink });
-  if (rest.length) text(ctx, rest.join(' '), f.x + f.w, y, { size: nameSize, family: SERIF, weight: 300, style: 'italic', color: C.goldInk });
-  const role = [d.role, d.location].filter(Boolean).join('  ·  ').toUpperCase();
-  text(ctx, role, W - M, y - 8, { size: fitSize(ctx, role, gw * 0.45, 16, { track: 0.28 }), track: 0.28, color: C.muted, align: 'right' });
-  y += 30;
-  ctx.fillStyle = 'rgba(22,21,20,.22)';
-  ctx.fillRect(M, y, gw, 1.5);
-
-  // measurements
-  const colW = gw / perRow;
-  items.forEach((it, i) => {
-    const x = M + (i % perRow) * colW;
-    const top = y + 48 + Math.floor(i / perRow) * 92;
-    text(ctx, it.label.toUpperCase(), x, top, { size: fitSize(ctx, it.label.toUpperCase(), colW - 24, 14, { track: 0.24 }), track: 0.24, color: C.muted });
-    const vs = fitSize(ctx, it.value, colW - 24, 34, { family: SERIF, weight: 400 });
-    text(ctx, it.value, x, top + 40, { size: vs, family: SERIF, weight: 400, color: C.ink });
+  cells.forEach(([x, y, w, h], i) => {
+    cover(ctx, imgs[i], x, y, w, h, 0.16);
+    ctx.strokeStyle = 'rgba(21,20,18,.1)';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(x + 0.5, y + 0.5, w - 1, h - 1);
   });
 
-  // contacts (clickable in the PDF)
-  const links = [];
-  const by = H - M;
+  // Name + role header
+  let y = M + gridH + 92;
+  const [first, ...rest] = d.name.split(' ');
+  const nameSize = fitSize(ctx, d.name, gw * 0.54, 64, { family: SERIF, weight: 300 });
+  const f = text(ctx, first + (rest.length ? ' ' : ''), M - 2, y, { size: nameSize, family: SERIF, weight: 300, color: C.ink });
+  if (rest.length) text(ctx, rest.join(' '), f.x + f.w, y, { size: nameSize, family: SERIF, weight: 300, style: 'italic', color: C.goldInk });
+  const role = [d.role, d.location].filter(Boolean).join('  ·  ').toUpperCase();
+  text(ctx, role, W - M, y - 6, { size: fitSize(ctx, role, gw * 0.42, 15, { track: 0.26 }), track: 0.26, color: C.muted, align: 'right' });
+
+  y += 28;
+  ctx.fillStyle = C.rule;
+  ctx.fillRect(M, y, gw, 1.5);
   ctx.fillStyle = C.goldInk;
-  ctx.fillRect(M, by - 44, gw, 1.5);
+  ctx.fillRect(M, y, 56, 2);
+
+  // Structured measurements & traits spec grid
+  const colW = gw / perRow;
+  items.forEach((it, i) => {
+    const col = i % perRow;
+    const row = Math.floor(i / perRow);
+    const x = M + col * colW;
+    const top = y + 44 + row * rowH;
+    if (col === 0 && row > 0) {
+      ctx.fillStyle = 'rgba(21,20,18,.08)';
+      ctx.fillRect(M, top - 28, gw, 1);
+    }
+    const maxColW = colW - 38;
+    const lbl = it.label.toUpperCase();
+    text(ctx, lbl, x, top, { size: fitSize(ctx, lbl, maxColW, 13, { track: 0.22 }), track: 0.22, color: C.muted });
+    const vs = fitSize(ctx, it.value, maxColW, 30, { family: SERIF, weight: 400 });
+    text(ctx, it.value, x, top + 38, { size: vs, family: SERIF, weight: 400, color: C.ink });
+  });
+
+  // Bottom clickable contacts strip
+  const links = [];
+  const by = H - M + 4;
+  ctx.fillStyle = C.goldInk;
+  ctx.fillRect(M, by - 46, gw, 1.5);
+
   const bits = [
     d.email && { s: d.email, url: 'mailto:' + d.email },
     d.instagram && { s: '@' + d.instagram, url: 'https://www.instagram.com/' + d.instagram },
     d.url && { s: d.url.replace(/^https?:\/\//, ''), url: d.url },
   ].filter(Boolean);
-  let x = M;
+
   const step = gw / Math.max(bits.length, 1);
   bits.forEach((b, i) => {
     const align = bits.length > 1 && i === bits.length - 1 ? 'right' : i > 0 ? 'center' : 'left';
-    const ax = align === 'right' ? M + gw : align === 'center' ? M + step * i + step / 2 : x;
-    const size = fitSize(ctx, b.s, step - 20, 19, { track: 0.06 });
+    const ax = align === 'right' ? M + gw : align === 'center' ? M + step * i + step / 2 : M;
+    const size = fitSize(ctx, b.s, step - 24, 18, { track: 0.06 });
     const box = text(ctx, b.s, ax, by, { size, track: 0.06, color: C.ink, align });
-    links.push({ ...box, url: b.url });
+    links.push({ x: box.x - 6, y: box.y - 6, w: box.w + 12, h: box.h + 12, url: b.url });
   });
   return { canvas: cv, links };
 }
@@ -244,7 +297,7 @@ function makePdf(pages, title) {
 
 const toJpeg = cv =>
   new Promise((resolve, reject) =>
-    cv.toBlob(b => (b ? b.arrayBuffer().then(a => resolve(new Uint8Array(a)), reject) : reject(new Error('canvas export failed'))), 'image/jpeg', 0.9),
+    cv.toBlob(b => (b ? b.arrayBuffer().then(a => resolve(new Uint8Array(a)), reject) : reject(new Error('canvas export failed'))), 'image/jpeg', 0.92),
   );
 
 /** Build the PDF. Returns a Blob. */

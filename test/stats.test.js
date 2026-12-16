@@ -84,9 +84,19 @@ test('stats endpoint needs the admin session', async () => {
   assert.equal(res.status, 401);
 });
 
-test('summary clamps the period and returns every section', async () => {
-  const s = await summary({ DB: fakeDb() }, '9999', Date.UTC(2026, 9, 13, 12));
+test('summary clamps the period and returns every section including total photoViews', async () => {
+  const db = fakeDb();
+  const origBatch = db.batch;
+  db.batch = async stmts => {
+    const out = await origBatch(stmts);
+    const totalIdx = stmts.findIndex(s => s.sql === "SELECT COUNT(*) AS n FROM events WHERE day >= ? AND type = 'photo'");
+    if (totalIdx >= 0) out[totalIdx] = { results: [{ n: 47 }] };
+    return out;
+  };
+  const s = await summary({ DB: db }, '9999', Date.UTC(2026, 9, 13, 12));
   assert.equal(s.days, 30);
   assert.equal(s.since, '2026-09-14');
+  assert.equal(s.photoViews, 47);
   for (const k of ['daily', 'refs', 'countries', 'cities', 'devices', 'browsers', 'photos', 'actions', 'recent']) assert.deepEqual(s[k], []);
 });
+

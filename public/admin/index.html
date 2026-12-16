@@ -4,10 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex,nofollow">
-<meta name="theme-color" content="#0a0a0b">
+<meta name="theme-color" content="#08080a">
 <title>Admin · Mariia Troian</title>
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/fonts/jost-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="/fonts/cormorant-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/admin/admin.css">
 </head>
 <body>
@@ -15,46 +16,95 @@
 <div class="boot" id="boot" aria-hidden="true">M<span>.</span>T</div>
 
 <!-- LOGIN -->
-<main class="login" id="login" hidden>
+<section class="login" id="login" aria-label="Sign in" hidden>
   <div class="login-art" aria-hidden="true">
     <span class="login-mono"><b>M</b><i>.</i><b>T</b></span>
-    <span class="login-caption">Portfolio · Admin</span>
+    <span class="login-caption">Portfolio Studio · Admin</span>
   </div>
   <form class="login-card" id="loginForm">
     <p class="kicker">Mariia Troian</p>
-    <h1>Sign in to <em>admin</em></h1>
+    <h1>Sign in to <em>studio</em></h1>
     <label class="field">
       <span>Password</span>
-      <input type="password" id="password" autocomplete="current-password" required autofocus>
+      <div class="pw-wrap">
+        <input type="password" id="password" autocomplete="current-password" required autofocus>
+        <button class="pw-toggle" type="button" id="togglePw" aria-label="Show password" aria-pressed="false">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.8-7 10-7 10 7 10 7-3.8 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        </button>
+      </div>
     </label>
     <p class="error" id="loginError" role="alert" hidden></p>
-    <button class="btn primary" type="submit">Sign in</button>
-    <a class="login-back" href="/">← Back to the site</a>
+    <button class="btn primary" type="submit" id="loginSubmit">Sign in</button>
+    <a class="login-back" href="/">← Back to portfolio</a>
   </form>
-</main>
+</section>
 
 <!-- APP -->
 <div class="app" id="app" hidden>
-  <header class="top">
-    <a class="top-logo" href="/" target="_blank" rel="noopener" aria-label="Open the site">M<span>.</span>T</a>
-    <div class="top-title">
-      <strong>Admin</strong>
-      <span class="status" id="status"></span>
+  <aside class="sidebar" aria-label="Admin navigation">
+    <div class="sb-brand">
+      <a class="sb-logo" href="/" target="_blank" rel="noopener" aria-label="Open portfolio">M<span>.</span>T</a>
+      <div class="sb-meta">
+        <strong id="brandName">Mariia Troian</strong>
+        <span>Portfolio Studio</span>
+      </div>
     </div>
-    <a class="btn ghost small" href="/" target="_blank" rel="noopener">Open site ↗</a>
-    <button class="btn primary small" id="publish" disabled>Publish</button>
-  </header>
 
-  <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
-    <button role="tab" data-tab="photos"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg><span>Photos</span></button>
-    <button role="tab" data-tab="profile"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg><span>Profile</span></button>
-    <button role="tab" data-tab="services"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg><span>Services</span></button>
-    <button role="tab" data-tab="stats"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg><span>Measurements</span></button>
-    <button role="tab" data-tab="visits"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Visits</span></button>
-    <button role="tab" data-tab="settings"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M3 7l9 6 9-6"/></svg><span>Contact</span></button>
-  </nav>
+    <nav class="tabs" id="tabs" role="tablist" aria-label="Sections">
+      <button role="tab" data-tab="photos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="1.5"/><circle cx="9" cy="9" r="1.8"/><path d="M21 15l-5-5L5 21"/></svg>
+        <span class="tab-full">Photos</span><span class="tab-short">Photos</span>
+        <em class="tab-badge" id="photoCount"></em>
+      </button>
+      <button role="tab" data-tab="profile">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>
+        <span class="tab-full">Profile</span><span class="tab-short">Profile</span>
+      </button>
+      <button role="tab" data-tab="services">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <span class="tab-full">Services</span><span class="tab-short">Work</span>
+      </button>
+      <button role="tab" data-tab="stats">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17L17 3l4 4L7 21z"/><path d="M7 13l2 2M10 10l2 2M13 7l2 2"/></svg>
+        <span class="tab-full">Measurements</span><span class="tab-short">Specs</span>
+      </button>
+      <button role="tab" data-tab="visits">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V11M10 20V5M16 20v-7M22 20H2"/></svg>
+        <span class="tab-full">Visits</span><span class="tab-short">Visits</span>
+      </button>
+      <button role="tab" data-tab="settings">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="1.5"/><path d="M3 7.5l9 6 9-6"/></svg>
+        <span class="tab-full">Contact &amp; Site</span><span class="tab-short">Contact</span>
+      </button>
+    </nav>
 
-  <main class="content" id="content"></main>
+    <div class="sb-foot">
+      <a class="sb-link" href="/" target="_blank" rel="noopener">
+        <span>Open live site</span>
+        <span aria-hidden="true">↗</span>
+      </a>
+      <button class="sb-link sb-signout" type="button" id="sideSignOut">
+        <span>Sign out</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="workspace">
+    <header class="top">
+      <a class="top-logo" href="/" target="_blank" rel="noopener" aria-label="Open portfolio">M<span>.</span>T</a>
+      <div class="top-title">
+        <strong id="sectionLabel">Photos</strong>
+        <span class="status" id="status"></span>
+      </div>
+      <div class="top-actions">
+        <a class="btn ghost small top-open" href="/" target="_blank" rel="noopener" aria-label="Open live site">Site ↗</a>
+        <button class="btn ghost small" type="button" id="discard" hidden>Discard</button>
+        <button class="btn primary small" type="button" id="publish" disabled>Publish</button>
+      </div>
+    </header>
+
+    <main class="content" id="content"></main>
+  </div>
 </div>
 
 <dialog id="dialog"></dialog>
