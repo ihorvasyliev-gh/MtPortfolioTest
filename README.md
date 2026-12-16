@@ -57,6 +57,8 @@ npm run deploy
 
 Сменить пароль: `npx wrangler pages secret put ADMIN_PASSWORD --project-name mariia-troian` (старые сессии сразу станут недействительны).
 
+Деплой через GitHub: каждый пуш в `main` сам выкатывает сайт (`.github/workflows/deploy-pages.yml`). Чтобы передеплоить без изменений кода (например, после смены `ADMIN_PASSWORD` в панели Cloudflare): GitHub → Actions → **Deploy to Cloudflare Pages** → **Run workflow**. Нужны секреты репозитория `CLOUDFLARE_API_TOKEN` (токен с правом Cloudflare Pages: Edit) и `CLOUDFLARE_ACCOUNT_ID`.
+
 Свой домен: Workers & Pages → mariia-troian → Custom domains → Set up a custom domain.
 
 `npm run setup` / `npm run deploy:worker` — старый вариант установки на Cloudflare **Workers** (создаёт бакет, Worker и пароль, переносит стартовые фото в R2). Для текущего сайта на Pages не нужен.
